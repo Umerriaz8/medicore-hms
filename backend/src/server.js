@@ -1,4 +1,4 @@
-const express = require("express");
+﻿const express = require("express");
 const app = express();
 
 const allowedOrigins = new Set([
@@ -26,7 +26,28 @@ app.use((req, res, next) => {
 app.use(express.json());
 
 const authRoutes = require("./routes/authRoutes");
+const patientRoutes = require("./routes/patientRoutes");
+const doctorRoutes = require("./routes/doctorRoutes");
+const appointmentRoutes = require("./routes/appointmentRoutes");
+const admissionRoutes = require("./routes/admissionRoutes");
+const invoiceRoutes = require("./routes/invoiceRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const departmentRoutes = require("./routes/departmentRoutes");
+const bedRoutes = require("./routes/bedRoutes");
+const encounterRoutes = require("./routes/encounterRoutes");
+const roleRoutes = require("./routes/roleRoutes");
+
 app.use("/api/auth", authRoutes);
+app.use("/api/patients", patientRoutes);
+app.use("/api/doctors", doctorRoutes);
+app.use("/api/appointments", appointmentRoutes);
+app.use("/api/admissions", admissionRoutes);
+app.use("/api/invoices", invoiceRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/departments", departmentRoutes);
+app.use("/api/beds", bedRoutes);
+app.use("/api/encounters", encounterRoutes);
+app.use("/api/roles", roleRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, "0.0.0.0", () => {
