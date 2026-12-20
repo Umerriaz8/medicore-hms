@@ -1,7 +1,7 @@
 ﻿import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: `${(import.meta.env.VITE_API_URL || "https://medicore-hms-production.up.railway.app").replace(/\/+$/, "")}/api`,
 });
 
 api.interceptors.request.use((config) => {
@@ -26,3 +26,5 @@ api.interceptors.response.use(
 );
 
 export default api;
+
+
