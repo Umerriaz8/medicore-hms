@@ -1,0 +1,233 @@
+﻿import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
+import api from "../api/client";
+import KpiGrid from "../components/dashboard/KpiGrid";
+import AnalyticsCharts from "../components/dashboard/AnalyticsCharts";
+import BedOccupancyCard from "../components/dashboard/BedOccupancyCard";
+import RecentAppointmentsTable from "../components/dashboard/RecentAppointmentsTable";
+import RecentActivityFeed from "../components/dashboard/RecentActivityFeed";
+import AlertsPanel from "../components/dashboard/AlertsPanel";
+import QuickActionsBar from "../components/dashboard/QuickActionsBar";
+
+const extractList = (res) => {
+  const payload = res?.data;
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
+
+export default function DashboardPage() {
+  const { globalSearch = "" } = useOutletContext() || {};
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [state, setState] = useState({
+    patients: [],
+    doctors: [],
+    appointments: [],
+    invoices: [],
+    payments: [],
+    departments: [],
+    beds: null,
+    admissionsCount: null,
+    pharmacyAvailable: false,
+    labsAvailable: false,
+  });
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      const [pat, doc, apt, inv, pay, dept, bedsRes, admRes, pharmRes, labsRes] = await Promise.allSettled([
+        api.get("/patients"),
+        api.get("/doctors"),
+        api.get("/appointments"),
+        api.get("/invoices"),
+        api.get("/payments"),
+        api.get("/departments"),
+        api.get("/beds/summary"),
+        api.get("/admissions"),
+        api.get("/pharmacy/alerts"),
+        api.get("/labs/pending"),
+      ]);
+
+      if (!active) return;
+
+      const admList = admRes.status === "fulfilled" ? extractList(admRes.value) : null;
+      setState({
+        patients: pat.status === "fulfilled" ? extractList(pat.value) : [],
+        doctors: doc.status === "fulfilled" ? extractList(doc.value) : [],
+        appointments: apt.status === "fulfilled" ? extractList(apt.value) : [],
+        invoices: inv.status === "fulfilled" ? extractList(inv.value) : [],
+        payments: pay.status === "fulfilled" ? extractList(pay.value) : [],
+        departments: dept.status === "fulfilled" ? extractList(dept.value) : [],
+        beds: bedsRes.status === "fulfilled" ? (bedsRes.value?.data?.data ?? bedsRes.value?.data ?? null) : null,
+        admissionsCount: admList ? admList.length : null,
+        pharmacyAvailable: pharmRes.status === "fulfilled",
+        labsAvailable: labsRes.status === "fulfilled",
+      });
+      setLoading(false);
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const computed = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todaysAppointments = state.appointments.filter((a) =>
+      String(a.appointment_date || a.scheduled_at || a.date || "").startsWith(todayKey)
+    ).length;
+
+    const now = new Date();
+    const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const completedPayments = state.payments.filter(
+      (p) => (p.payment_status || "COMPLETED") === "COMPLETED"
+    );
+    const monthlyRevenue = completedPayments
+      .filter((p) => String(p.paid_at || p.created_at || "").startsWith(monthPrefix))
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    const statusMap = {};
+    for (const a of state.appointments) {
+      const s = a.status || "SCHEDULED";
+      statusMap[s] = (statusMap[s] || 0) + 1;
+    }
+    const appointmentsByStatus = Object.entries(statusMap).map(([status, count]) => ({ status, count }));
+
+    const deptNameById = Object.fromEntries(
+      state.departments.map((d) => [d.department_id ?? d.id, d.name || d.department_name || `Dept #${d.department_id ?? d.id}`])
+    );
+    const deptCounts = {};
+    for (const doc of state.doctors) {
+      const name = doc.department_name || deptNameById[doc.department_id] || "General";
+      deptCounts[name] = (deptCounts[name] || 0) + 1;
+    }
+    const departmentDist = Object.entries(deptCounts).map(([name, value]) => ({ name, value }));
+
+    const regMap = {};
+    for (const p of state.patients) {
+      const key = String(p.created_at || "").slice(0, 10);
+      if (key) regMap[key] = (regMap[key] || 0) + 1;
+    }
+    const registrations = Object.entries(regMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, count]) => ({ label, count }));
+
+    const revMap = {};
+    for (const p of completedPayments) {
+      const key = String(p.paid_at || p.created_at || "").slice(0, 7);
+      if (key) revMap[key] = (revMap[key] || 0) + Number(p.amount || 0);
+    }
+    const revenueSeries = Object.entries(revMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, amount]) => ({ label, amount }));
+
+    const activity = [
+      ...state.patients.slice(-3).map((p, i) => ({
+        id: `pat-${p.patient_id ?? p.id ?? i}`,
+        title: "Patient Registered",
+        detail: p.full_name || p.name || `Patient #${p.patient_id ?? p.id}`,
+        tag: "Patients",
+      })),
+      ...state.appointments.slice(-3).map((a, i) => ({
+        id: `apt-${a.appointment_id ?? a.id ?? i}`,
+        title: "Appointment Record",
+        detail: `${a.status || "SCHEDULED"} - ${a.appointment_date || a.scheduled_at || "Scheduled"}`,
+        tag: "Queue",
+      })),
+      ...state.invoices.slice(-3).map((inv, i) => ({
+        id: `inv-${inv.invoice_id ?? inv.id ?? i}`,
+        title: "Invoice Generated",
+        detail: `${inv.invoice_number || `#${inv.invoice_id ?? inv.id}`} (${inv.status || "PENDING"})`,
+        tag: "Billing",
+      })),
+    ];
+
+    const upcomingAppointments = state.appointments.filter(
+      (a) => !["COMPLETED", "CANCELLED", "NO_SHOW"].includes(String(a.status || "").toUpperCase())
+    );
+    const pendingInvoices = state.invoices.filter(
+      (inv) => !["PAID", "VOID", "CANCELLED"].includes(String(inv.status || "").toUpperCase())
+    );
+
+    return {
+      metrics: {
+        patients: { value: state.patients.length, note: "Live /api/patients" },
+        doctors: { value: state.doctors.length, note: "Live /api/doctors" },
+        todayAppointments: { value: todaysAppointments, note: "Filtered for today" },
+        admissions: { value: state.admissionsCount, note: "Needs /api/admissions" },
+        availableBeds: { value: Number(state.beds?.available_beds ?? state.beds?.available ?? 0) ?? null, note: "Live /api/beds/summary" },
+        monthlyRevenue: {
+          value: monthlyRevenue,
+          formatted: monthlyRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          note: "From /api/payments",
+        },
+      },
+      registrations,
+      appointmentsByStatus,
+      revenueSeries,
+      departmentDist,
+      activity,
+      upcomingAppointments,
+      pendingInvoices,
+    };
+  }, [state]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">Executive Command Center</h1>
+          <p className="text-sm text-slate-400">Live MySQL HMS overview without fabricated metrics</p>
+        </div>
+        <QuickActionsBar
+          onNavigate={(path) => navigate(path)}
+          onPlannedAction={(label) => setNotice(`${label} requires a backend module that is not implemented yet.`)}
+        />
+      </div>
+
+      {notice && (
+        <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+          {notice}
+        </div>
+      )}
+
+      <KpiGrid metrics={computed.metrics} loading={loading} />
+
+      <AnalyticsCharts
+        registrations={computed.registrations}
+        appointmentsByStatus={computed.appointmentsByStatus}
+        revenueSeries={computed.revenueSeries}
+        departmentDist={computed.departmentDist}
+      />
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div className="xl:col-span-2">
+          <RecentAppointmentsTable
+            appointments={state.appointments}
+            patients={state.patients}
+            doctors={state.doctors}
+            departments={state.departments}
+            globalSearch={globalSearch}
+            onOpenQueue={() => navigate("/appointments")}
+          />
+        </div>
+        <RecentActivityFeed items={computed.activity} />
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <BedOccupancyCard beds={state.beds} />
+        <div className="xl:col-span-2">
+          <AlertsPanel
+            upcomingAppointments={computed.upcomingAppointments}
+            pendingInvoices={computed.pendingInvoices}
+            endpointsStatus={{ pharmacy: state.pharmacyAvailable, labs: state.labsAvailable }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
