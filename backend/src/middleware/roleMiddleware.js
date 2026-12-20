@@ -1,10 +1,6 @@
-﻿function roleMiddleware(allowedRoles = []) {
-  const list = Array.isArray(allowedRoles)
-    ? allowedRoles
-    : allowedRoles
-      ? [allowedRoles]
-      : [];
-  const allowed = list.map((r) => String(r).toUpperCase());
+function roleMiddleware(...allowedRoles) {
+  const flatRoles = allowedRoles.flat().filter(Boolean);
+  const allowed = flatRoles.map((r) => String(r).toUpperCase());
 
   return (req, res, next) => {
     const userRole = String(
@@ -14,7 +10,7 @@
     if (!allowed.length || !allowed.includes(userRole)) {
       return res.status(403).json({
         status: "error",
-        message: "Forbidden: insufficient permissions"
+        message: "Forbidden: insufficient permissions",
       });
     }
 
