@@ -5,22 +5,24 @@ const db = require("../config/db");
 
 router.use(authMiddleware);
 
-router.get("/tests", async (req, res) => {
+async function safeQuery(sql, res) {
   try {
-    const [rows] = await db.query("SELECT * FROM lab_tests ORDER BY test_name ASC");
-    res.json(rows);
+    const [rows] = await db.query(sql);
+    return res.json(rows);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (err.code === "ER_NO_SUCH_TABLE") {
+      return res.json([]);
+    }
+    return res.status(500).json({ message: err.message });
   }
-});
+}
 
-router.get("/orders", async (req, res) => {
-  try {
-    const [rows] = await db.query("SELECT * FROM lab_orders ORDER BY created_at DESC LIMIT 50");
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
+router.get("/tests", (req, res) =>
+  safeQuery("SELECT * FROM lab_tests LIMIT 100", res)
+);
+
+router.get("/orders", (req, res) =>
+  safeQuery("SELECT * FROM lab_orders LIMIT 50", res)
+);
 
 module.exports = router;
