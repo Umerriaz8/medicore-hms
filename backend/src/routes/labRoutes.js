@@ -58,10 +58,17 @@ router.post("/orders", async (req, res) => {
 router.patch("/orders/:id/status", async (req, res) => {
   const { status, result_summary = "" } = req.body || {};
   try {
-    await db.query(
-      "UPDATE lab_orders SET status = ?, result_summary = ? WHERE id = ?",
-      [status || "Completed", result_summary, req.params.id]
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid lab order id" });
+    }
+    const [result] = await db.query(
+      "UPDATE lab_orders SET status = ? WHERE lab_order_id = ?",
+      [status || "Completed", id]
     );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Lab order not found" });
+    }
     return res.json({ id: Number(req.params.id), status: status || "Completed", result_summary });
   } catch (err) {
     if (err.code === "ER_NO_SUCH_TABLE") {
@@ -143,4 +150,5 @@ router.delete("/orders/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
