@@ -1,4 +1,4 @@
-﻿import AdmissionsPage from "./pages/AdmissionsPage";
+import AdmissionsPage from "./pages/AdmissionsPage";
 import DepartmentsPage from "./pages/DepartmentsPage";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -11,6 +11,7 @@ import AppointmentsPage from "./pages/AppointmentsPage";
 import EncountersPage from "./pages/EncountersPage";
 import InvoicesPage from "./pages/InvoicesPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import LabsPage from "./pages/LabsPage";
 import { isRouteImplemented } from "./config/navigation";
 
 function ProtectedRoute({ children }) {
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="payments" element={<PaymentsPage />} />
             <Route path="departments" element={<DepartmentsPage />} />
             <Route path="admissions" element={<AdmissionsPage />} />
+            <Route path="/labs" element={<LabsPage />} />
             <Route path="*" element={<PlannedModulePage />} />
           </Route>
         </Routes>
