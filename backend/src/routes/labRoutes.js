@@ -1,4 +1,4 @@
-const express = require("express");
+﻿const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
 const db = require("../config/db");
@@ -71,4 +71,76 @@ router.patch("/orders/:id/status", async (req, res) => {
   }
 });
 
+
+const VALID_PRIORITIES = new Set(["ROUTINE", "URGENT", "STAT"]);
+const VALID_STATUSES = new Set([
+  "ORDERED",
+  "SAMPLE_COLLECTED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+]);
+
+router.put("/orders/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid lab order id" });
+    }
+
+    const priority = req.body.priority ? String(req.body.priority).toUpperCase() : null;
+    const status = req.body.status ? String(req.body.status).toUpperCase() : null;
+
+    if (priority && !VALID_PRIORITIES.has(priority)) {
+      return res.status(400).json({ message: "Invalid priority value" });
+    }
+    if (status && !VALID_STATUSES.has(status)) {
+      return res.status(400).json({ message: "Invalid status value" });
+    }
+
+    const [result] = await db.query(
+      `UPDATE lab_orders
+       SET priority = COALESCE(?, priority),
+           status = COALESCE(?, status)
+       WHERE lab_order_id = ?`,
+      [priority, status, id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Lab order not found" });
+    }
+
+    const [rows] = await db.query(
+      "SELECT * FROM lab_orders WHERE lab_order_id = ?",
+      [id]
+    );
+    return res.json(rows[0]);
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+router.delete("/orders/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid lab order id" });
+    }
+
+    const [result] = await db.query(
+      "DELETE FROM lab_orders WHERE lab_order_id = ?",
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Lab order not found" });
+    }
+
+    return res.json({ deleted: true, lab_order_id: id });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
 module.exports = router;
+
