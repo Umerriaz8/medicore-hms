@@ -51,6 +51,7 @@ export default function LabsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [updatingId, setUpdatingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -61,6 +62,9 @@ export default function LabsPage() {
     priority: "Routine",
     notes: "",
   });
+
+  const [editingOrder, setEditingOrder] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   async function loadLabs({ silent = false } = {}) {
     if (!silent) setLoading(true);
@@ -158,6 +162,51 @@ export default function LabsPage() {
     }
   }
 
+  function startEdit(order) {
+    setEditingOrder({
+      id: order.id,
+      patient_name: order.patient_name || "",
+      doctor_name: order.doctor_name || "",
+      test_name: order.test_name || "",
+      priority: order.priority || "Routine",
+      status: order.status || "Pending",
+      notes: order.notes || "",
+    });
+  }
+
+  async function handleSaveEdit(e) {
+    e.preventDefault();
+    if (!editingOrder?.id) return;
+    setSavingEdit(true);
+    setError("");
+    const token = localStorage.getItem("hms_token");
+    try {
+      const res = await fetch(`${API_BASE}/api/labs/orders/${editingOrder.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(editingOrder),
+      });
+      const { data, rawText } = await parseApiResponse(res);
+      if (!res.ok) {
+        setError(data?.message || `Edit failed (${res.status}): ${rawText.slice(0, 100)}`);
+        return;
+      }
+      setOrders((prev) =>
+        prev.map((item) => (item.id === editingOrder.id ? { ...item, ...(data || editingOrder) } : item))
+      );
+      setNotice(`Order #${editingOrder.id} updated.`);
+      setEditingOrder(null);
+      loadLabs({ silent: true });
+    } catch (err) {
+      setError(err?.message || "Network error while updating order.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function handleMarkCompleted(order) {
     if (!order?.id) return;
     setUpdatingId(order.id);
@@ -178,9 +227,7 @@ export default function LabsPage() {
         return;
       }
       setOrders((prev) =>
-        prev.map((item) =>
-          item.id === order.id ? { ...item, status: "Completed" } : item
-        )
+        prev.map((item) => (item.id === order.id ? { ...item, status: "Completed" } : item))
       );
       setNotice(`Order #${order.id} marked as Completed.`);
       loadLabs({ silent: true });
@@ -188,6 +235,32 @@ export default function LabsPage() {
       setError(err?.message || "Network error while updating status.");
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function handleDeleteOrder(order) {
+    if (!order?.id) return;
+    if (!window.confirm(`Delete lab order for ${order.patient_name || "this patient"}?`)) return;
+    setDeletingId(order.id);
+    setError("");
+    const token = localStorage.getItem("hms_token");
+    try {
+      const res = await fetch(`${API_BASE}/api/labs/orders/${order.id}`, {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const { data, rawText } = await parseApiResponse(res);
+      if (!res.ok) {
+        setError(data?.message || `Delete failed (${res.status}): ${rawText.slice(0, 100)}`);
+        return;
+      }
+      setOrders((prev) => prev.filter((item) => item.id !== order.id));
+      setNotice(`Order #${order.id} deleted.`);
+      loadLabs({ silent: true });
+    } catch (err) {
+      setError(err?.message || "Network error while deleting order.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -283,7 +356,7 @@ export default function LabsPage() {
         </div>
       )}
 
-      {/* New Order Drawer/Card */}
+      {/* New Order Form */}
       {showForm && (
         <form
           onSubmit={handleCreateOrder}
@@ -343,6 +416,82 @@ export default function LabsPage() {
         </form>
       )}
 
+      {/* Edit Order Modal */}
+      {editingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleSaveEdit}
+            className="grid w-full max-w-lg gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl sm:grid-cols-2"
+          >
+            <div className="sm:col-span-2">
+              <h2 className="text-lg font-semibold text-white">Edit Lab Order #{editingOrder.id}</h2>
+              <p className="text-xs text-slate-400">Update patient, test, priority, or status</p>
+            </div>
+            <input
+              required
+              placeholder="Patient Name"
+              value={editingOrder.patient_name}
+              onChange={(e) => setEditingOrder({ ...editingOrder, patient_name: e.target.value })}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-teal-500"
+            />
+            <input
+              placeholder="Doctor Name"
+              value={editingOrder.doctor_name}
+              onChange={(e) => setEditingOrder({ ...editingOrder, doctor_name: e.target.value })}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-teal-500"
+            />
+            <input
+              required
+              placeholder="Test Name"
+              value={editingOrder.test_name}
+              onChange={(e) => setEditingOrder({ ...editingOrder, test_name: e.target.value })}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-teal-500"
+            />
+            <select
+              value={editingOrder.priority}
+              onChange={(e) => setEditingOrder({ ...editingOrder, priority: e.target.value })}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-teal-500"
+            >
+              <option value="Routine">Routine</option>
+              <option value="Urgent">Urgent</option>
+              <option value="STAT">STAT</option>
+            </select>
+            <select
+              value={editingOrder.status}
+              onChange={(e) => setEditingOrder({ ...editingOrder, status: e.target.value })}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-teal-500 sm:col-span-2"
+            >
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            <input
+              placeholder="Notes"
+              value={editingOrder.notes}
+              onChange={(e) => setEditingOrder({ ...editingOrder, notes: e.target.value })}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm outline-none focus:border-teal-500 sm:col-span-2"
+            />
+            <div className="flex items-center justify-end gap-2.5 sm:col-span-2">
+              <button
+                type="button"
+                onClick={() => setEditingOrder(null)}
+                className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={savingEdit}
+                type="submit"
+                className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-teal-400 disabled:opacity-50"
+              >
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Search & Filter */}
       <div className="flex flex-wrap items-center gap-3">
         <input
@@ -372,7 +521,7 @@ export default function LabsPage() {
               <th className="px-5 py-3.5">Doctor</th>
               <th className="px-5 py-3.5">Priority</th>
               <th className="px-5 py-3.5">Status</th>
-              <th className="px-5 py-3.5 text-right">Action</th>
+              <th className="px-5 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
@@ -403,19 +552,30 @@ export default function LabsPage() {
                       <StatusBadge status={o.status} />
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      {isCompleted ? (
-                        <span className="inline-flex items-center rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
-                          Verified
-                        </span>
-                      ) : (
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {!isCompleted && (
+                          <button
+                            disabled={updatingId === o.id}
+                            onClick={() => handleMarkCompleted(o)}
+                            className="rounded-lg bg-emerald-500/90 px-2.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                          >
+                            {updatingId === o.id ? "..." : "Complete"}
+                          </button>
+                        )}
                         <button
-                          disabled={updatingId === o.id}
-                          onClick={() => handleMarkCompleted(o)}
-                          className="rounded-lg bg-emerald-500/90 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                          onClick={() => startEdit(o)}
+                          className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-700"
                         >
-                          {updatingId === o.id ? "Updating..." : "Mark Completed"}
+                          Edit
                         </button>
-                      )}
+                        <button
+                          disabled={deletingId === o.id}
+                          onClick={() => handleDeleteOrder(o)}
+                          className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                        >
+                          {deletingId === o.id ? "..." : "Delete"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
