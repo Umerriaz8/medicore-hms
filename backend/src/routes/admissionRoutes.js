@@ -11,8 +11,11 @@ router.get("/", async (req, res) => {
     );
     res.json({ status: "ok", data: rows });
   } catch (err) {
-    if (err?.code === "ER_NO_REFERENCED_ROW_2" || err?.errno === 1452) {
-      const msg = String(err?.sqlMessage || err?.message || "");
+    const code = err?.code || err?.cause?.code;
+    const errno = err?.errno || err?.cause?.errno;
+    if (code === "ER_NO_REFERENCED_ROW_2" || errno === 1452) {
+      try { if (typeof conn !== "undefined") { await conn.rollback(); conn.release(); } } catch (_) {}
+      const msg = String(err?.sqlMessage || err?.cause?.sqlMessage || err?.message || "");
       if (msg.includes("doctor_id") || msg.includes("admissions_ibfk_2")) {
         return res.status(400).json({ status: "error", message: "Doctor ID not found. Leave it blank or enter a valid doctor ID." });
       }
@@ -38,6 +41,14 @@ router.post("/", async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    if (normalizedDoctorId !== null) {
+      const [docRows] = await conn.query("SELECT doctor_id FROM doctors WHERE doctor_id = ?", [normalizedDoctorId]);
+      if (!docRows.length) {
+        await conn.rollback();
+        conn.release();
+        return res.status(400).json({ status: "error", message: "Doctor ID not found. Leave it blank or enter a valid doctor ID." });
+      }
+    }
 
     const [beds] = await conn.query(
       "SELECT bed_id, status FROM beds WHERE bed_id = ? FOR UPDATE",
@@ -69,6 +80,19 @@ router.post("/", async (req, res) => {
       data: { admission_id: result.insertId, patient_id, doctor_id, bed_id, status: "ADMITTED" }
     });
   } catch (err) {
+    const code = err?.code || err?.cause?.code;
+    const errno = err?.errno || err?.cause?.errno;
+    if (code === "ER_NO_REFERENCED_ROW_2" || errno === 1452) {
+      try { if (typeof conn !== "undefined") { await conn.rollback(); conn.release(); } } catch (_) {}
+      const msg = String(err?.sqlMessage || err?.cause?.sqlMessage || err?.message || "");
+      if (msg.includes("doctor_id") || msg.includes("admissions_ibfk_2")) {
+        return res.status(400).json({ status: "error", message: "Doctor ID not found. Leave it blank or enter a valid doctor ID." });
+      }
+      if (msg.includes("patient_id")) {
+        return res.status(400).json({ status: "error", message: "Patient ID not found." });
+      }
+      return res.status(400).json({ status: "error", message: "Invalid reference ID provided." });
+    }
     await conn.rollback();
     console.error("Admit error:", err.message);
     res.status(500).json({ status: "error", message: err.message });
@@ -136,6 +160,19 @@ router.patch("/:id/discharge", async (req, res) => {
       }
     });
   } catch (err) {
+    const code = err?.code || err?.cause?.code;
+    const errno = err?.errno || err?.cause?.errno;
+    if (code === "ER_NO_REFERENCED_ROW_2" || errno === 1452) {
+      try { if (typeof conn !== "undefined") { await conn.rollback(); conn.release(); } } catch (_) {}
+      const msg = String(err?.sqlMessage || err?.cause?.sqlMessage || err?.message || "");
+      if (msg.includes("doctor_id") || msg.includes("admissions_ibfk_2")) {
+        return res.status(400).json({ status: "error", message: "Doctor ID not found. Leave it blank or enter a valid doctor ID." });
+      }
+      if (msg.includes("patient_id")) {
+        return res.status(400).json({ status: "error", message: "Patient ID not found." });
+      }
+      return res.status(400).json({ status: "error", message: "Invalid reference ID provided." });
+    }
     await conn.rollback();
     console.error("Discharge error:", err.message);
     res.status(500).json({ status: "error", message: err.message });
@@ -169,6 +206,19 @@ router.delete("/:id", async (req, res) => {
     await conn.commit();
     return res.json({ message: "Admission deleted", admission_id: id });
   } catch (err) {
+    const code = err?.code || err?.cause?.code;
+    const errno = err?.errno || err?.cause?.errno;
+    if (code === "ER_NO_REFERENCED_ROW_2" || errno === 1452) {
+      try { if (typeof conn !== "undefined") { await conn.rollback(); conn.release(); } } catch (_) {}
+      const msg = String(err?.sqlMessage || err?.cause?.sqlMessage || err?.message || "");
+      if (msg.includes("doctor_id") || msg.includes("admissions_ibfk_2")) {
+        return res.status(400).json({ status: "error", message: "Doctor ID not found. Leave it blank or enter a valid doctor ID." });
+      }
+      if (msg.includes("patient_id")) {
+        return res.status(400).json({ status: "error", message: "Patient ID not found." });
+      }
+      return res.status(400).json({ status: "error", message: "Invalid reference ID provided." });
+    }
     try { await conn.rollback(); } catch (_) {}
     console.error("DELETE /api/admissions/:id error:", err.message);
     return res.status(500).json({ message: "Failed to delete admission" });
