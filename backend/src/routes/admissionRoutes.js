@@ -18,7 +18,7 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const { patient_id, doctor_id, bed_id, admission_reason, notes, created_by } = req.body || {};
-  if (!patient_id || !doctor_id || !bed_id) {
+  if (!patient_id || !bed_id) {
     return res.status(400).json({
       status: "error",
       message: "patient_id, doctor_id, and bed_id are required"
