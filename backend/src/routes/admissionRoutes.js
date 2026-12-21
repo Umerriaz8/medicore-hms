@@ -11,6 +11,16 @@ router.get("/", async (req, res) => {
     );
     res.json({ status: "ok", data: rows });
   } catch (err) {
+    if (err?.code === "ER_NO_REFERENCED_ROW_2" || err?.errno === 1452) {
+      const msg = String(err?.sqlMessage || err?.message || "");
+      if (msg.includes("doctor_id") || msg.includes("admissions_ibfk_2")) {
+        return res.status(400).json({ status: "error", message: "Doctor ID not found. Leave it blank or enter a valid doctor ID." });
+      }
+      if (msg.includes("patient_id")) {
+        return res.status(400).json({ status: "error", message: "Patient ID not found." });
+      }
+      return res.status(400).json({ status: "error", message: "Invalid reference ID provided." });
+    }
     console.error("Admissions list error:", err.message);
     res.status(500).json({ status: "error", message: "Failed to load admissions" });
   }
