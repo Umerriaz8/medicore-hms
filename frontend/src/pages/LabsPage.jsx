@@ -44,17 +44,6 @@ function StatusBadge({ status }) {
 }
 
 export default function LabsPage() {
-  const handleDelete = async (order) => {
-    const id = order?.id ?? order?.lab_order_id;
-    if (!id || !window.confirm("Delete lab order #" + id + "?")) return;
-    const token = localStorage.getItem("token");
-    const base = (import.meta?.env?.VITE_API_URL || "/api").replace(/\/$/, "");
-    const res = await fetch(base + "/labs/orders/" + id, {
-      method: "DELETE",
-      headers: token ? { Authorization: "Bearer " + token } : {},
-    });
-    if (res.ok) setOrders((prev) => prev.filter((o) => (o.id ?? o.lab_order_id) !== id));
-  };
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -580,7 +569,7 @@ export default function LabsPage() {
                         >
                           Edit
                         </button>
-                      <button type="button" onClick={() => handleDelete(o)} className="ml-2 rounded-lg border border-rose-500/40 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/10">Delete</button>
+                      <button type="button" onClick={() => handleDeleteOrder(o)} className="ml-2 rounded-lg border border-rose-500/40 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/10">Delete</button>
                       </div>
                     </td>
                   </tr>
