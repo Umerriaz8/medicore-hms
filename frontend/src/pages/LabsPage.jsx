@@ -13,15 +13,15 @@ async function parseApiResponse(res) {
 }
 
 export default function LabsPage() {
-  const [tests, setTests] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [updatingId, setUpdatingId] = useState(null);
 
-  const [showForm, setShowForm] = useState(true);
+  const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     patient_name: "",
@@ -37,24 +37,16 @@ export default function LabsPage() {
     const token = localStorage.getItem("hms_token");
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     try {
-      const [tRes, oRes] = await Promise.all([
-        fetch(`${API_BASE}/api/labs/tests`, { headers }),
-        fetch(`${API_BASE}/api/labs/orders`, { headers }),
-      ]);
-
-      const tParsed = await parseApiResponse(tRes);
+      const oRes = await fetch(`${API_BASE}/api/labs/orders`, { headers });
       const oParsed = await parseApiResponse(oRes);
-
-      if (!tRes.ok || !oRes.ok || !Array.isArray(tParsed.data) || !Array.isArray(oParsed.data)) {
-        const badUrl = !tRes.ok || !Array.isArray(tParsed.data) ? "/api/labs/tests" : "/api/labs/orders";
-        const badStatus = !tRes.ok ? tRes.status : oRes.status;
-        setError(`Labs GET failed (${badStatus}) on ${API_BASE}${badUrl}`);
+      if (!oRes.ok || !Array.isArray(oParsed.data)) {
+        setError(`Orders GET failed (${oRes.status}) on ${API_BASE}/api/labs/orders`);
+        setOrders([]);
+        return;
       }
-
-      setTests(Array.isArray(tParsed.data) ? tParsed.data : []);
-      setOrders(Array.isArray(oParsed.data) ? oParsed.data : []);
+      setOrders(oParsed.data);
     } catch (e) {
-      setError(e?.message || "Failed to load lab data");
+      setError(e?.message || "Failed to load lab orders");
     } finally {
       setLoading(false);
     }
@@ -95,11 +87,11 @@ export default function LabsPage() {
       });
       const { data, rawText } = await parseApiResponse(res);
       if (!res.ok) {
-        setNotice(data?.message || `POST /api/labs/orders failed (${res.status}): ${rawText.slice(0, 120)}`);
+        setNotice(data?.message || `POST failed (${res.status}): ${rawText.slice(0, 120)}`);
         return;
       }
       if (!data) {
-        setNotice(`Server returned non-JSON response (${res.status}). Check backend deploy/route.`);
+        setNotice(`Non-JSON response (${res.status}). Check backend deploy.`);
         return;
       }
       setOrders((prev) => [data, ...prev]);
@@ -113,6 +105,42 @@ export default function LabsPage() {
     }
   }
 
+  async function handleMarkCompleted(order) {
+    if (!order?.id) return;
+    setUpdatingId(order.id);
+    setNotice("");
+    setError("");
+    const token = localStorage.getItem("hms_token");
+    try {
+      const res = await fetch(`${API_BASE}/api/labs/orders/${order.id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status: "Completed" }),
+      });
+      const { data, rawText } = await parseApiResponse(res);
+      if (!res.ok) {
+        setNotice(data?.message || `Status update failed (${res.status}): ${rawText.slice(0, 120)}`);
+        return;
+      }
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.id === order.id ? { ...item, status: "Completed" } : item
+        )
+      );
+      setNotice(`Order #${order.id} marked as Completed.`);
+    } catch (err) {
+      setError(err?.message || "Failed to update order status");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  const urgentCount = orders.filter((o) =>
+    ["URGENT", "STAT"].includes(String(o.priority || "").toUpperCase())
+  ).length;
   const pendingCount = orders.filter((o) => (o.status || "Pending") === "Pending").length;
   const completedCount = orders.filter((o) => o.status === "Completed").length;
 
@@ -121,7 +149,7 @@ export default function LabsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Lab &amp; Diagnostics</h1>
-          <p className="text-sm text-slate-400">Test catalog, orders queue, and result tracking</p>
+          <p className="text-sm text-slate-400">Orders queue, priority alerts, and result tracking</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -141,8 +169,8 @@ export default function LabsPage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="text-xs text-slate-400">Catalog Tests</div>
-          <div className="mt-1 text-2xl font-semibold">{tests.length}</div>
+          <div className="text-xs text-slate-400">Urgent / STAT</div>
+          <div className="mt-1 text-2xl font-semibold text-rose-300">{urgentCount}</div>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
           <div className="text-xs text-slate-400">Pending Orders</div>
@@ -244,31 +272,48 @@ export default function LabsPage() {
               <th className="px-4 py-3">Doctor</th>
               <th className="px-4 py-3">Priority</th>
               <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
                   Loading orders...
                 </td>
               </tr>
             ) : filteredOrders.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                  No lab orders yet. Create one above or import lab_orders table in DB.
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                  No lab orders match this filter.
                 </td>
               </tr>
             ) : (
-              filteredOrders.map((o, idx) => (
-                <tr key={o.id ?? idx} className="border-b border-slate-800/60">
-                  <td className="px-4 py-3">{o.patient_name || "-"}</td>
-                  <td className="px-4 py-3">{o.test_name || "-"}</td>
-                  <td className="px-4 py-3">{o.doctor_name || "-"}</td>
-                  <td className="px-4 py-3">{o.priority || "Routine"}</td>
-                  <td className="px-4 py-3">{o.status || "Pending"}</td>
-                </tr>
-              ))
+              filteredOrders.map((o, idx) => {
+                const isCompleted = (o.status || "Pending") === "Completed";
+                return (
+                  <tr key={o.id ?? idx} className="border-b border-slate-800/60">
+                    <td className="px-4 py-3">{o.patient_name || "-"}</td>
+                    <td className="px-4 py-3">{o.test_name || "-"}</td>
+                    <td className="px-4 py-3">{o.doctor_name || "-"}</td>
+                    <td className="px-4 py-3">{o.priority || "Routine"}</td>
+                    <td className="px-4 py-3">{o.status || "Pending"}</td>
+                    <td className="px-4 py-3 text-right">
+                      {isCompleted ? (
+                        <span className="text-xs text-emerald-400">Done</span>
+                      ) : (
+                        <button
+                          disabled={updatingId === o.id}
+                          onClick={() => handleMarkCompleted(o)}
+                          className="rounded-md bg-emerald-600/90 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          {updatingId === o.id ? "Updating..." : "Mark Completed"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
