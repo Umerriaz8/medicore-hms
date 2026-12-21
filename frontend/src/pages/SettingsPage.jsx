@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import api from "../api/client";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export default function SettingsPage() {
   const [form, setForm] = useState({
@@ -12,18 +12,12 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
 
-  const token = localStorage.getItem("hms_token") || "";
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: "Bearer " + token } : {}),
-  };
 
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(API + "/settings", { headers });
-        const json = await res.json();
-        if (res.ok && Array.isArray(json.data)) {
+        const { data: json } = await api.get("/settings");
+        if (Array.isArray(json.data)) {
           const next = { ...form };
           for (const row of json.data) {
             if (row.setting_key in next) next[row.setting_key] = row.setting_value;
@@ -41,13 +35,7 @@ export default function SettingsPage() {
     setSaved("");
     setError("");
     try {
-      const res = await fetch(API + "/settings", {
-        method: "PUT",
-        headers,
-        body: JSON.stringify(form),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to save settings");
+      await api.put("/settings", form);
       setSaved("Settings saved to database.");
     } catch (e) {
       setError(e.message);

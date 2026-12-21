@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import api from "../api/client";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export default function RolesPage() {
   const [roles, setRoles] = useState([]);
@@ -8,18 +8,11 @@ export default function RolesPage() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
 
-  const token = localStorage.getItem("hms_token") || "";
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: "Bearer " + token } : {}),
-  };
 
   async function loadRoles() {
     setError("");
     try {
-      const res = await fetch(API + "/roles", { headers });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to load roles");
+      const { data: json } = await api.get("/roles");
       setRoles(Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : []);
     } catch (e) {
       setError(e.message);
@@ -35,13 +28,7 @@ export default function RolesPage() {
     setError("");
     setStatus("");
     try {
-      const res = await fetch(API + "/roles", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ role_name: roleName.trim().toUpperCase(), name: roleName.trim().toUpperCase() }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to create role");
+      await api.post("/roles", { role_name: roleName.trim().toUpperCase(), name: roleName.trim().toUpperCase() });
       setRoleName("");
       setStatus("Role created");
       await loadRoles();

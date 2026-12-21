@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import api from "../api/client";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export default function PharmacyPage() {
   const [items, setItems] = useState([]);
@@ -11,19 +11,12 @@ export default function PharmacyPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const token = localStorage.getItem("hms_token") || "";
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: "Bearer " + token } : {}),
-  };
 
   async function loadItems() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(API + "/pharmacy", { headers });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to load pharmacy items");
+      const { data: json } = await api.get("/pharmacy");
       setItems(Array.isArray(json.data) ? json.data : []);
     } catch (e) {
       setError(e.message);
@@ -40,18 +33,12 @@ export default function PharmacyPage() {
     e.preventDefault();
     setError("");
     try {
-      const res = await fetch(API + "/pharmacy", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
+      await api.post("/pharmacy", {
           name,
           sku: sku || null,
           stock: Number(stock || 0),
           unit_price: Number(unitPrice || 0),
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to add item");
+        });
       setName("");
       setSku("");
       await loadItems();
@@ -63,13 +50,7 @@ export default function PharmacyPage() {
   async function handleAdjustStock(item, delta) {
     const nextStock = Math.max(0, Number(item.stock || 0) + delta);
     try {
-      const res = await fetch(API + "/pharmacy/" + item.item_id, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ stock: nextStock, unit_price: item.unit_price }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to update stock");
+      await api.patch("/pharmacy/" + item.item_id, { stock: nextStock, unit_price: item.unit_price });
       await loadItems();
     } catch (e) {
       setError(e.message);
@@ -78,9 +59,7 @@ export default function PharmacyPage() {
 
   async function handleDelete(id) {
     try {
-      const res = await fetch(API + "/pharmacy/" + id, { method: "DELETE", headers });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to delete item");
+      await api.delete("/pharmacy/" + id);
       await loadItems();
     } catch (e) {
       setError(e.message);
