@@ -136,20 +136,35 @@ router.patch("/:id/discharge", async (req, res) => {
 
 
 router.delete("/:id", async (req, res) => {
+  const conn = await pool.getConnection();
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid admission id" });
-    const [rows] = await pool.query("SELECT bed_id FROM admissions WHERE id = ?", [id]);
-    const bedId = rows && rows[0] ? rows[0].bed_id : null;
-    const [result] = await pool.query("DELETE FROM admissions WHERE id = ?", [id]);
-    if (!result || result.affectedRows === 0) return res.status(404).json({ message: "Admission not found" });
-    if (bedId) { try { await pool.query("UPDATE beds SET status = 'AVAILABLE' WHERE id = ?", [bedId]); } catch (_) {} }
-    return res.json({ message: "Admission deleted", id });
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid admission id" });
+    }
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      "SELECT admission_id, bed_id FROM admissions WHERE admission_id = ? FOR UPDATE",
+      [id]
+    );
+    if (!rows.length) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Admission not found" });
+    }
+    const bedId = rows[0].bed_id;
+    await conn.query("DELETE FROM admissions WHERE admission_id = ?", [id]);
+    if (bedId) {
+      await conn.query("UPDATE beds SET status = 'AVAILABLE' WHERE bed_id = ?", [bedId]);
+    }
+    await conn.commit();
+    return res.json({ message: "Admission deleted", admission_id: id });
   } catch (err) {
-    console.error("DELETE /api/admissions/:id error:", err);
+    try { await conn.rollback(); } catch (_) {}
+    console.error("DELETE /api/admissions/:id error:", err.message);
     return res.status(500).json({ message: "Failed to delete admission" });
+  } finally {
+    conn.release();
   }
 });
-
 module.exports = router;
 
