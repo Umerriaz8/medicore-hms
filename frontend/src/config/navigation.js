@@ -1,5 +1,5 @@
 ﻿import { LayoutDashboard, Users, Stethoscope, CalendarCheck, FileText, Receipt, CreditCard, Building2, BedDouble, FlaskConical, Pill, ShieldCheck, Settings } from "lucide-react";
-export const IMPLEMENTED_ROUTES = new Set(["/", "/patients", "/doctors", "/appointments", "/encounters", "/invoices", "/payments"]);
+export const IMPLEMENTED_ROUTES = new Set(["/", "/patients", "/doctors", "/appointments", "/encounters", "/invoices", "/payments", "/departments", "/admissions"]);
 export function isRouteImplemented(path) { return IMPLEMENTED_ROUTES.has(path); }
 export const NAV_MODULES = [
   { label: "Dashboard", path: "/", icon: LayoutDashboard, roles: [] },
