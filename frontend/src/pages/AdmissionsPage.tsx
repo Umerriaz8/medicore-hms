@@ -25,6 +25,53 @@ const API_BASE =
   import.meta.env.VITE_API_URL || "https://medicore-hms-production.up.railway.app";
 
 export default function AdmissionsPage() {
+
+  const apiUrl = (path) => {
+    const raw = (import.meta?.env?.VITE_API_URL || "").replace(/\/$/, "");
+    const base = raw.endsWith("/api") ? raw : `${raw}/api`;
+    return `${base}${path}`;
+  };
+  const authHeaders = () => {
+    const token = localStorage.getItem("token") || localStorage.getItem("accessToken");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
+  const handleDischargeAdmission = async (adm: any) => {
+    const id = adm?.admission_id ?? adm?.id;
+    if (!id || !window.confirm(`Discharge admission #${id}?`)) return;
+    try {
+      const res = await fetch(apiUrl(`/admissions/${id}/discharge`), {
+        method: "PATCH",
+        headers: authHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `Discharge failed (${res.status})`);
+      if (typeof loadData === "function") await loadData();
+      else if (typeof fetchAdmissions === "function") await fetchAdmissions();
+      else window.location.reload();
+    } catch (err: any) {
+      alert(err?.message || "Failed to discharge admission");
+    }
+  };
+
+  const handleDeleteAdmission = async (adm: any) => {
+    const id = adm?.admission_id ?? adm?.id;
+    if (!id || !window.confirm(`Delete admission #${id}?`)) return;
+    try {
+      const res = await fetch(apiUrl(`/admissions/${id}`), {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `Delete failed (${res.status})`);
+      if (typeof loadData === "function") await loadData();
+      else if (typeof fetchAdmissions === "function") await fetchAdmissions();
+      else window.location.reload();
+    } catch (err: any) {
+      alert(err?.message || "Failed to delete admission");
+    }
+  };
+
   const [beds, setBeds] = useState<BedRecord[]>([]);
   const [admissions, setAdmissions] = useState<AdmissionRecord[]>([]);
   const [wardFilter, setWardFilter] = useState("ALL");
@@ -254,7 +301,14 @@ export default function AdmissionsPage() {
                         </button>
                       )}
                     </td>
-                  </tr>
+                  
+        <td className="px-3 py-2 text-right space-x-2">
+          {adm.status !== "DISCHARGED" && (
+            <button type="button" onClick={() => handleDischargeAdmission(adm)} className="rounded border border-amber-500/40 px-2 py-1 text-xs text-amber-300 hover:bg-amber-500/10">Discharge</button>
+          )}
+          <button type="button" onClick={() => handleDeleteAdmission(adm)} className="rounded border border-rose-500/40 px-2 py-1 text-xs text-rose-300 hover:bg-rose-500/10">Delete</button>
+        </td>
+      </tr>
                 ))}
               </tbody>
             </table>
