@@ -63,7 +63,7 @@ router.patch("/orders/:id/status", async (req, res) => {
       return res.status(400).json({ message: "Invalid lab order id" });
     }
     const [result] = await db.query(
-      "UPDATE lab_orders SET status = ? WHERE lab_order_id = ?",
+      "UPDATE lab_orders SET status = ? WHERE id = ?",
       [status || "Completed", id]
     );
     if (result.affectedRows === 0) {
@@ -109,7 +109,7 @@ router.put("/orders/:id", async (req, res) => {
       `UPDATE lab_orders
        SET priority = COALESCE(?, priority),
            status = COALESCE(?, status)
-       WHERE lab_order_id = ?`,
+       WHERE id = ?`,
       [priority, status, id]
     );
 
@@ -118,7 +118,7 @@ router.put("/orders/:id", async (req, res) => {
     }
 
     const [rows] = await db.query(
-      "SELECT * FROM lab_orders WHERE lab_order_id = ?",
+      "SELECT * FROM lab_orders WHERE id = ?",
       [id]
     );
     return res.json(rows[0]);
@@ -135,7 +135,7 @@ router.delete("/orders/:id", async (req, res) => {
     }
 
     const [result] = await db.query(
-      "DELETE FROM lab_orders WHERE lab_order_id = ?",
+      "DELETE FROM lab_orders WHERE id = ?",
       [id]
     );
 
@@ -143,12 +143,13 @@ router.delete("/orders/:id", async (req, res) => {
       return res.status(404).json({ message: "Lab order not found" });
     }
 
-    return res.json({ deleted: true, lab_order_id: id });
+    return res.json({ deleted: true, id: id });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
 });
 
 module.exports = router;
+
 
 
