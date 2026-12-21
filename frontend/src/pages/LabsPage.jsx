@@ -93,7 +93,7 @@ export default function LabsPage() {
       if (!silent) {
         setError(
           e?.name === "AbortError"
-            ? "Request timed out — Railway may be waking up."
+            ? "Request timed out â€” Railway may be waking up."
             : "Connection interrupted while syncing orders."
         );
       }
@@ -567,13 +567,6 @@ export default function LabsPage() {
                           className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-700"
                         >
                           Edit
-                        </button>
-                        <button
-                          disabled={deletingId === o.id}
-                          onClick={() => handleDeleteOrder(o)}
-                          className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
-                        >
-                          {deletingId === o.id ? "..." : "Delete"}
                         </button>
                       </div>
                     </td>
