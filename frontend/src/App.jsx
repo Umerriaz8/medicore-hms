@@ -12,6 +12,9 @@ import EncountersPage from "./pages/EncountersPage";
 import InvoicesPage from "./pages/InvoicesPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import LabsPage from "./pages/LabsPage";
+import PharmacyPage from "./pages/PharmacyPage";
+import RolesPage from "./pages/RolesPage";
+import SettingsPage from "./pages/SettingsPage";
 import { isRouteImplemented } from "./config/navigation";
 
 function ProtectedRoute({ children }) {
@@ -50,6 +53,9 @@ export default function App() {
             <Route path="departments" element={<DepartmentsPage />} />
             <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="/labs" element={<LabsPage />} />
+            <Route path="pharmacy" element={<PharmacyPage />} />
+            <Route path="roles" element={<RolesPage />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<PlannedModulePage />} />
           </Route>
         </Routes>
