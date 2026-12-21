@@ -46,6 +46,8 @@ export default function App() {
             <Route path="encounters" element={<EncountersPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="payments" element={<PaymentsPage />} />
+            <Route path="departments" element={<DepartmentsPage />} />
+            <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="*" element={<PlannedModulePage />} />
           </Route>
         </Routes>

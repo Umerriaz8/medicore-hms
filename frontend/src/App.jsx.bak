@@ -1,3 +1,5 @@
+﻿import AdmissionsPage from "./pages/AdmissionsPage";
+import DepartmentsPage from "./pages/DepartmentsPage";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Layout from "./components/Layout";
