@@ -31,9 +31,15 @@ export default function AdmissionsPage() {
     const base = raw.endsWith("/api") ? raw : `${raw}/api`;
     return `${base}${path}`;
   };
-  const authHeaders = () => {
-    const token = localStorage.getItem("token") || localStorage.getItem("accessToken");
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    const authHeaders = () => {
+    const token =
+      localStorage.getItem("hms_token") ||
+      sessionStorage.getItem("hms_token") ||
+      localStorage.getItem("token") ||
+      localStorage.getItem("accessToken") ||
+      "";
+    const clean = String(token).replace(/^Bearer\s+/i, "").trim();
+    return clean ? { Authorization: `Bearer ${clean}` } : {};
   };
 
   const handleDischargeAdmission = async (adm: any) => {
