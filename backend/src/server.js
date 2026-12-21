@@ -45,6 +45,8 @@ app.use("/api/appointments", appointmentRoutes);
 app.use("/api/admissions", admissionRoutes);
 app.use("/api/invoices", invoiceRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/pharmacy", require("./routes/pharmacyRoutes"));
+app.use("/api/settings", require("./routes/settingsRoutes"));
 app.use("/api/departments", departmentRoutes);
 app.use("/api/beds", bedRoutes);
 app.use("/api/encounters", encounterRoutes);
