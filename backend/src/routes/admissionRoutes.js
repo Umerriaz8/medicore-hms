@@ -21,7 +21,7 @@ router.post("/", async (req, res) => {
   if (!patient_id || !bed_id) {
     return res.status(400).json({
       status: "error",
-      message: "patient_id, doctor_id, and bed_id are required"
+      message: "patient_id and bed_id are required"
     });
   }
 
@@ -43,9 +43,9 @@ router.post("/", async (req, res) => {
     }
 
     const [result] = await conn.query(
-      `INSERT INTO admissions (patient_id, doctor_id, bed_id, status, notes, created_by)
-       VALUES (?, ?, ?, ?, 'ADMITTED', ?, ?)`,
-      [patient_id, doctor_id, bed_id, 'ADMITTED', notes || admission_reason || null, created_by || null]
+      `INSERT INTO admissions (patient_id, doctor_id, bed_id, status, notes)
+       VALUES (?, ?, ?, 'ADMITTED', ?)`,
+      [patient_id, doctor_id || null, bed_id, notes || admission_reason || null]
     );
 
     await conn.query(
