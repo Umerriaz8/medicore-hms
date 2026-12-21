@@ -1,9 +1,9 @@
-﻿const pool = require("../config/db");
+const pool = require("../config/db");
 
 const getAllRoles = async (req, res) => {
   try {
     const [rows] = await pool.query(
-      "SELECT role_id, role_name, description FROM roles ORDER BY role_id ASC"
+      "SELECT role_id, role_name FROM roles ORDER BY role_id ASC"
     );
     return res.json({ status: "ok", data: rows });
   } catch (err) {
@@ -14,20 +14,22 @@ const getAllRoles = async (req, res) => {
 
 const createRole = async (req, res) => {
   try {
-    const { role_name, description = null } = req.body;
-    if (!role_name || !role_name.trim()) {
+    const rawName = req.body?.role_name ?? req.body?.name;
+    const roleName = typeof rawName === "string" ? rawName.trim().toUpperCase() : "";
+
+    if (!roleName) {
       return res.status(400).json({ status: "error", message: "role_name is required" });
     }
 
     const [result] = await pool.query(
-      "INSERT INTO roles (role_name, description) VALUES (?, ?)",
-      [role_name.trim(), description]
+      "INSERT INTO roles (role_name) VALUES (?)",
+      [roleName]
     );
 
     return res.status(201).json({
       status: "ok",
       role_id: result.insertId,
-      role_name: role_name.trim(),
+      role_name: roleName,
     });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") {
