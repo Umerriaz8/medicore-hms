@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 
 const API_BASE =
   import.meta.env.VITE_API_URL || "https://medicore-hms-production.up.railway.app";
@@ -93,7 +93,7 @@ export default function LabsPage() {
       if (!silent) {
         setError(
           e?.name === "AbortError"
-            ? "Request timed out â€” Railway may be waking up."
+            ? "Request timed out Ã¢â‚¬â€ Railway may be waking up."
             : "Connection interrupted while syncing orders."
         );
       }
