@@ -95,33 +95,56 @@ router.put("/orders/:id", async (req, res) => {
       return res.status(400).json({ message: "Invalid lab order id" });
     }
 
-    const priority = req.body.priority ? String(req.body.priority).toUpperCase() : null;
-    const status = req.body.status ? String(req.body.status).toUpperCase() : null;
-
-    if (priority && !VALID_PRIORITIES.has(priority)) {
-      return res.status(400).json({ message: "Invalid priority value" });
-    }
-    if (status && !VALID_STATUSES.has(status)) {
-      return res.status(400).json({ message: "Invalid status value" });
-    }
-
-    const [result] = await db.query(
-      `UPDATE lab_orders
-       SET priority = COALESCE(?, priority),
-           status = COALESCE(?, status)
-       WHERE id = ?`,
-      [priority, status, id]
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Lab order not found" });
-    }
-
-    const [rows] = await db.query(
+    const [existingRows] = await db.query(
       "SELECT * FROM lab_orders WHERE id = ?",
       [id]
     );
-    return res.json(rows[0]);
+    if (!existingRows.length) {
+      return res.status(404).json({ message: "Lab order not found" });
+    }
+    const current = existingRows[0];
+
+    const body = req.body || {};
+    const rawPriority = body.priority !== undefined ? String(body.priority).toUpperCase() : null;
+    const rawStatus = body.status !== undefined ? String(body.status).toUpperCase() : null;
+
+    if (rawPriority && !VALID_PRIORITIES.has(rawPriority)) {
+      return res.status(400).json({ message: "Invalid priority value" });
+    }
+    if (rawStatus && !VALID_STATUSES.has(rawStatus)) {
+      return res.status(400).json({ message: "Invalid status value" });
+    }
+
+    const priorityMap = { ROUTINE: "Routine", URGENT: "Urgent", STAT: "STAT" };
+    const statusMap = {
+      ORDERED: "Pending",
+      SAMPLE_COLLECTED: "In Progress",
+      IN_PROGRESS: "In Progress",
+      COMPLETED: "Completed",
+      CANCELLED: "Cancelled",
+    };
+
+    const patient_name = body.patient_name ?? current.patient_name;
+    const doctor_name = body.doctor_name !== undefined ? body.doctor_name : current.doctor_name;
+    const test_name = body.test_name ?? current.test_name;
+    const priority = rawPriority ? priorityMap[rawPriority] : current.priority;
+    const status = rawStatus ? (statusMap[rawStatus] || body.status) : current.status;
+    const notes = body.notes !== undefined ? body.notes : current.notes;
+    const result_summary =
+      body.result_summary !== undefined ? body.result_summary : current.result_summary;
+
+    await db.query(
+      `UPDATE lab_orders
+       SET patient_name = ?, doctor_name = ?, test_name = ?, priority = ?, status = ?, notes = ?, result_summary = ?
+       WHERE id = ?`,
+      [patient_name, doctor_name, test_name, priority, status, notes, result_summary, id]
+    );
+
+    const [updatedRows] = await db.query(
+      "SELECT * FROM lab_orders WHERE id = ?",
+      [id]
+    );
+    return res.json(updatedRows[0]);
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
@@ -150,6 +173,7 @@ router.delete("/orders/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
 
 
