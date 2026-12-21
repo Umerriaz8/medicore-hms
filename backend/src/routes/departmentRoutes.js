@@ -32,7 +32,7 @@ router.post("/", requireAdmin, async (req, res) => {
     );
 
     res.status(201).json({
-      id: result.insertId,
+      department_id: result.insertId,
       code,
       name,
       description,
@@ -47,17 +47,20 @@ router.post("/", requireAdmin, async (req, res) => {
 
 router.put("/:id", requireAdmin, async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const code = String(req.body.code || "").trim().toUpperCase();
     const name = String(req.body.name || "").trim();
     const description = req.body.description ? String(req.body.description).trim() : null;
 
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid department id" });
+    }
     if (!code || !name) {
       return res.status(400).json({ message: "code and name are required" });
     }
 
     const [result] = await db.query(
-      "UPDATE departments SET code = ?, name = ?, description = ? WHERE id = ?",
+      "UPDATE departments SET code = ?, name = ?, description = ? WHERE department_id = ?",
       [code, name, description, id]
     );
 
@@ -65,8 +68,11 @@ router.put("/:id", requireAdmin, async (req, res) => {
       return res.status(404).json({ message: "Department not found" });
     }
 
-    res.json({ id: Number(id), code, name, description });
+    res.json({ department_id: id, code, name, description });
   } catch (err) {
+    if (err.code === "ER_BAD_FIELD_ERROR") {
+      return res.status(500).json({ message: "Check departments primary key column name" });
+    }
     res.status(500).json({ message: err.message });
   }
 });
