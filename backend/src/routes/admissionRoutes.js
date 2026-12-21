@@ -134,5 +134,22 @@ router.patch("/:id/discharge", async (req, res) => {
   }
 });
 
+
+router.delete("/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid admission id" });
+    const [rows] = await pool.query("SELECT bed_id FROM admissions WHERE id = ?", [id]);
+    const bedId = rows && rows[0] ? rows[0].bed_id : null;
+    const [result] = await pool.query("DELETE FROM admissions WHERE id = ?", [id]);
+    if (!result || result.affectedRows === 0) return res.status(404).json({ message: "Admission not found" });
+    if (bedId) { try { await pool.query("UPDATE beds SET status = 'AVAILABLE' WHERE id = ?", [bedId]); } catch (_) {} }
+    return res.json({ message: "Admission deleted", id });
+  } catch (err) {
+    console.error("DELETE /api/admissions/:id error:", err);
+    return res.status(500).json({ message: "Failed to delete admission" });
+  }
+});
+
 module.exports = router;
 
