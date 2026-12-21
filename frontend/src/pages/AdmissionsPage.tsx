@@ -26,8 +26,8 @@ const API_BASE =
 
 export default function AdmissionsPage() {
 
-  const apiUrl = (path) => {
-    const raw = (import.meta?.env?.VITE_API_URL || "").replace(/\/$/, "");
+  const apiUrl = (path: string) => {
+    const raw = (API_BASE || import.meta?.env?.VITE_API_URL || "").replace(/\/+$/, "");
     const base = raw.endsWith("/api") ? raw : `${raw}/api`;
     return `${base}${path}`;
   };
