@@ -41,6 +41,18 @@ router.post("/", async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    const rawDoctorId = req.body?.doctor_id ?? req.body?.doctorId ?? null;
+    const normalizedDoctorId =
+      rawDoctorId === null || rawDoctorId === "" || rawDoctorId === undefined
+        ? null
+        : Number(rawDoctorId);
+
+    if (normalizedDoctorId !== null && (!Number.isInteger(normalizedDoctorId) || normalizedDoctorId <= 0)) {
+      await conn.rollback();
+      conn.release();
+      return res.status(400).json({ status: "error", message: "Doctor ID must be a valid positive number or left blank." });
+    }
+
     if (normalizedDoctorId !== null) {
       const [docRows] = await conn.query("SELECT doctor_id FROM doctors WHERE doctor_id = ?", [normalizedDoctorId]);
       if (!docRows.length) {
