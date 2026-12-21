@@ -43,9 +43,9 @@ router.post("/", async (req, res) => {
     }
 
     const [result] = await conn.query(
-      `INSERT INTO admissions (patient_id, doctor_id, bed_id, admission_reason, status, notes, created_by)
+      `INSERT INTO admissions (patient_id, doctor_id, bed_id, status, notes, created_by)
        VALUES (?, ?, ?, ?, 'ADMITTED', ?, ?)`,
-      [patient_id, doctor_id, bed_id, admission_reason || null, notes || null, created_by || null]
+      [patient_id, doctor_id, bed_id, 'ADMITTED', notes || admission_reason || null, created_by || null]
     );
 
     await conn.query(
