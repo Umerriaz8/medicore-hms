@@ -25,7 +25,7 @@ export default function DepartmentsPage() {
   const [saving, setSaving] = useState(false);
 
   const getHeaders = () => {
-    const token = localStorage.getItem("token");
+    const token = localStorage.getItem("hms_token");
     return {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
