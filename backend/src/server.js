@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const app = express();
 
 const allowedOrigins = new Set([
@@ -36,6 +36,7 @@ const departmentRoutes = require("./routes/departmentRoutes");
 const bedRoutes = require("./routes/bedRoutes");
 const encounterRoutes = require("./routes/encounterRoutes");
 const roleRoutes = require("./routes/roleRoutes");
+const labRoutes = require("./routes/labRoutes");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientRoutes);
@@ -48,6 +49,7 @@ app.use("/api/departments", departmentRoutes);
 app.use("/api/beds", bedRoutes);
 app.use("/api/encounters", encounterRoutes);
 app.use("/api/roles", roleRoutes);
+app.use("/api/labs", labRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, "0.0.0.0", () => {
