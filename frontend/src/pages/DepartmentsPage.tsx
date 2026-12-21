@@ -13,6 +13,27 @@ export interface Department {
 const API_BASE = import.meta.env.VITE_API_URL || "https://medicore-hms-production.up.railway.app";
 
 export default function DepartmentsPage() {
+  const handleDeleteDepartment = async (dept) => {
+    const id = dept?.id ?? dept?.department_id;
+    if (!id) return;
+    if (!window.confirm(`Delete department #${id}?`)) return;
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("accessToken");
+      const rawBase = (import.meta?.env?.VITE_API_URL || "").replace(/\/$/, "");
+      const base = rawBase.endsWith("/api") ? rawBase : `${rawBase}/api`;
+      const res = await fetch(`${base}/departments/${id}`, {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `Delete failed (${res.status})`);
+      setDepartments((prev) => prev.filter((item) => (item.id ?? item.department_id) !== id));
+    } catch (err) {
+      console.error(err);
+      alert(err?.message || "Failed to delete department");
+    }
+  };
+
   const [departments, setDepartments] = useState<Department[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);

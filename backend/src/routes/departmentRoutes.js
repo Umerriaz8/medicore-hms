@@ -77,4 +77,21 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
 });
 
+
+router.delete("/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid department id" });
+    const [result] = await db.query("DELETE FROM departments WHERE id = ?", [id]);
+    if (!result || result.affectedRows === 0) return res.status(404).json({ message: "Department not found" });
+    return res.json({ message: "Department deleted", id });
+  } catch (err) {
+    if (err && (err.code === "ER_ROW_IS_REFERENCED_2" || err.errno === 1451)) {
+      return res.status(409).json({ message: "Cannot delete department while records reference it" });
+    }
+    console.error("DELETE /api/departments/:id error:", err);
+    return res.status(500).json({ message: "Failed to delete department" });
+  }
+});
+
 module.exports = router;
