@@ -15,7 +15,7 @@ export default function RolesPage() {
       const { data: json } = await api.get("/roles");
       setRoles(Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : []);
     } catch (e) {
-      setError(e.message);
+      setError(e.response?.data?.message || e.message);
     }
   }
 
@@ -33,7 +33,7 @@ export default function RolesPage() {
       setStatus("Role created");
       await loadRoles();
     } catch (e) {
-      setError(e.message);
+      setError(e.response?.data?.message || e.message);
     }
   }
 
